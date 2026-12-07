@@ -29,7 +29,8 @@ if [ -z "$columns" ]; then
   echo "Keine Mediathek-Tabelle gefunden – Abbruch, es wird nichts gelöscht." >&2
   exit 1
 fi
-psql -XAtc "select f from ($columns) as t(f) where f is not null and f <> ''" | sort -u > "$tmp/referenced"
+psql -XAtc "select f from ($columns) as t(f) where f is not null and f <> ''" > "$tmp/raw"
+sort -u "$tmp/raw" > "$tmp/referenced"
 
 if [ ! -s "$tmp/referenced" ]; then
   echo "Die Datenbank verweist auf keine einzige Datei – Abbruch, es wird nichts gelöscht." >&2
@@ -43,7 +44,7 @@ comm -23 "$tmp/present" "$tmp/referenced" > "$tmp/orphans"
 count=$(wc -l < "$tmp/orphans" | tr -d ' ')
 bytes=0
 while IFS= read -r f; do
-  size=$(stat -c %s "$f")
+  size=$(stat -c %s "./$f")
   bytes=$((bytes + size))
   if [ "${DRY_RUN:-0}" != 1 ]; then rm -f -- "$f"; fi
 done < "$tmp/orphans"
@@ -51,7 +52,7 @@ done < "$tmp/orphans"
 mb=$((bytes / 1048576))
 if [ "${DRY_RUN:-0}" = 1 ]; then
   echo "Probelauf: $count verwaiste Dateien ($mb MB) würden gelöscht."
-  head -5 "$tmp/orphans"
+  cat "$tmp/orphans"
 else
   echo "Gelöscht: $count verwaiste Dateien ($mb MB)."
 fi
