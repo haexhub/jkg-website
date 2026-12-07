@@ -1,0 +1,17 @@
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+# Adresse ohne „www“ auf die Hauptadresse umleiten (bei Bedarf einkommentieren/anpassen):
+# kepler-chemnitz.de {
+# 	redir https://www.kepler-chemnitz.de{uri} permanent
+# }

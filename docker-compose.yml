@@ -1,0 +1,88 @@
+# Website des Johannes-Kepler-Gymnasiums – Produktivbetrieb
+#
+#   cp .env.example .env    # Werte eintragen (Domain, Passwörter, Secrets)
+#   docker compose up -d --build
+#
+# Alle Daten liegen in ./data (Datenbank, hochgeladene Dateien, Backups).
+# Details: docs/ADMIN.md
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jkg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-jkg}
+      TZ: Europe/Berlin
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jkg} -d ${POSTGRES_DB:-jkg}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_SERVER_URL: https://${DOMAIN:?DOMAIN fehlt in .env}
+    image: jkg-website:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-jkg}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-jkg}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?PAYLOAD_SECRET fehlt in .env}
+      PREVIEW_SECRET: ${PREVIEW_SECRET:?PREVIEW_SECRET fehlt in .env}
+      CRON_SECRET: ${CRON_SECRET:?CRON_SECRET fehlt in .env}
+      NEXT_PUBLIC_SERVER_URL: https://${DOMAIN}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - ./data/media:/app/public/media
+    # Nur intern erreichbar – nach außen geht es über Caddy (HTTPS).
+    expose:
+      - "3000"
+
+  # HTTPS mit automatischem Let's-Encrypt-Zertifikat.
+  # Gibt es schon einen Reverse-Proxy (z. B. vom Schulträger)? Dann diesen Dienst entfernen
+  # und den Proxy auf app:3000 zeigen lassen (siehe docs/ADMIN.md).
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+
+  # Tägliches Datenbank-Backup nach ./data/backups (Standard: 14 Tage aufbewahrt).
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-jkg}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-jkg}
+      TZ: Europe/Berlin
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./data/backups:/backups
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
+    entrypoint: ["/bin/sh", "/backup-loop.sh"]

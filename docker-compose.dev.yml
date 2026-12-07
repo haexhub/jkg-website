@@ -1,0 +1,17 @@
+# Nur für die lokale Entwicklung: startet die Datenbank.
+# Die App läuft lokal mit `pnpm dev` im Ordner web/.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: jkg
+      POSTGRES_PASSWORD: jkg
+      POSTGRES_DB: jkg
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-dev:/var/lib/postgresql/data
+
+volumes:
+  db-dev:

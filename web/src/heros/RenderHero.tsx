@@ -1,0 +1,27 @@
+import React from 'react'
+
+import type { Page } from '@/payload-types'
+
+import { HighImpactHero } from '@/heros/HighImpact'
+import { HomeHero } from '@/heros/Home'
+import { LowImpactHero } from '@/heros/LowImpact'
+import { MediumImpactHero } from '@/heros/MediumImpact'
+
+const heroes: Record<Exclude<Page['hero']['type'], 'none'>, React.FC<Page['hero']>> = {
+  home: HomeHero,
+  highImpact: HighImpactHero,
+  lowImpact: LowImpactHero,
+  mediumImpact: MediumImpactHero,
+}
+
+export const RenderHero: React.FC<Page['hero']> = (props) => {
+  const { type } = props || {}
+
+  if (!type || type === 'none') return null
+
+  const HeroToRender = heroes[type]
+
+  if (!HeroToRender) return null
+
+  return <HeroToRender {...props} />
+}
