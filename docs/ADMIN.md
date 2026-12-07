@@ -158,6 +158,21 @@ docker compose start app
 
 Bilder wiederherstellen: den gesicherten Ordner nach `data/media/` zurückkopieren.
 
+### Medienordner aufräumen
+
+Dateien in `data/media/`, auf die die Mediathek nicht mehr verweist (z. B. nach dem
+Abschaffen einer Bildgröße), löscht `scripts/prune-media.sh`. Erst als Probelauf:
+
+```bash
+docker run --rm --network "$(basename "$PWD")_default" -e PGHOST=db -e PGUSER=jkg -e PGDATABASE=jkg \
+  -e PGPASSWORD="$(grep ^POSTGRES_PASSWORD= .env | cut -d= -f2-)" -e DRY_RUN=1 \
+  -v "$PWD/data/media:/media" -v "$PWD/scripts/prune-media.sh:/prune.sh:ro" \
+  postgres:17-alpine sh /prune.sh
+```
+
+Passt die Liste, denselben Befehl ohne `-e DRY_RUN=1` ausführen. Das Skript bricht ab,
+statt zu löschen, wenn die Datenbank auf keine einzige Datei verweist.
+
 ---
 
 ## 7. Fehlersuche

@@ -73,32 +73,16 @@ export const Media: CollectionConfig = {
       fit: 'inside',
       withoutEnlargement: true,
     },
+    // Nur Größen, die wirklich gebraucht werden: alle anderen Bildbreiten erzeugt
+    // Next.js beim Ausliefern selbst aus dem Original (next/image, mit Cache).
+    // Jede weitere Größe hier kostet pro Bild eine zusätzliche Datei auf der Platte.
     imageSizes: [
+      // Vorschaubild im Admin
       {
         name: 'thumbnail',
         width: 300,
       },
-      {
-        name: 'square',
-        width: 500,
-        height: 500,
-      },
-      {
-        name: 'small',
-        width: 600,
-      },
-      {
-        name: 'medium',
-        width: 900,
-      },
-      {
-        name: 'large',
-        width: 1400,
-      },
-      {
-        name: 'xlarge',
-        width: 1920,
-      },
+      // Vorschau beim Teilen (Open Graph)
       {
         name: 'og',
         width: 1200,
